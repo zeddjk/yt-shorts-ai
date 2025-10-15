@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>قص فيديو يوتيوب إلى Shorts بالذكاء الاصطناعي</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e7e9ee;
+      --accent: #f8c24e;
+      --muted: #9aa3b2;
+      --danger: #ff5d5d;
+      --ok: #36c690;
+    }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "IBM Plex Sans Arabic", sans-serif;
+      background: linear-gradient(180deg, #0b0d11, #0f1115 30%, #0f1115);
+      color: var(--text);
+    }
+    header { padding: 24px; text-align: center; }
+    header h1 { margin: 0 0 8px; font-size: 22px; }
+    header p { margin: 0; color: var(--muted); }
+    .container {
+      max-width: 1100px; margin: 0 auto; padding: 16px;
+      display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px;
+    }
+    .card { background: var(--panel); border: 1px solid #232735; border-radius: 12px; padding: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 18px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
+    .field input[type="text"], .field input[type="number"], .field select, .field textarea {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #2a3040; background: #12151c; color: var(--text);
+      outline: none;
+    }
+    .inline {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; border: 1px solid #2a3040;
+      background: #141823; color: var(--text); cursor: pointer; transition: .2s;
+    }
+    .btn.primary { background: linear-gradient(135deg, #f8c24e, #f4a62b); color: #1a1a1a; border: none; }
+    .btn.ghost:hover { border-color: #3b4154; background: #151a24; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #12151c; border: 1px solid #2a3040; color: var(--muted); font-size: 12px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .clips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .clip {
+      background: #12151c; border: 1px dashed #2a3040; border-radius: 10px; padding: 10px;
+    }
+    .clip .row { justify-content: space-between; }
+    .preview-area {
+      background: #0d0f14; border: 1px solid #232735; border-radius: 10px; padding: 10px; height: 420px; overflow: auto;
+    }
+    .preview-card {
+      background: #12151c; border: 1px solid #2a3040; border-radius: 8px; padding: 10px; margin-bottom: 10px;
+    }
+    .meter { height: 8px; background: #0e1117; border-radius: 999px; overflow: hidden; border: 1px solid #232735; }
+    .meter > span { display: block; height: 100%; background: linear-gradient(90deg, #36c690, #f8c24e); width: 0%; transition: width .25s; }
+    .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+    .help { color: var(--muted); font-size: 13px; }
+    .tiny { font-size: 12px; color: var(--muted); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+      .clips { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>مولد مقاطع قصيرة من يوتيوب</h1>
+    <p>أدخل رابط فيديو يوتيوب، اختر عدد المقاطع ومدتها، واضبط المقاس إلى 9:16 — ثم اترك الباقي للذكاء الاصطناعي.</p>
+  </header>
+
+  <div class="container">
+    <section class="card">
+      <h2>إعدادات المصدر</h2>
+      <div class="field">
+        <label>رابط يوتيوب (URL)</label>
+        <input id="youtubeUrl" type="text" placeholder="https://www.youtube.com/watch?v=XXXX" />
+      </div>
+      <div class="inline">
+        <div class="field">
+          <label>عدد المقاطع</label>
+          <input id="clipsCount" type="number" min="1" max="20" value="5" />
+        </div>
+        <div class="field">
+          <label>مدة كل مقطع (ثانية)</label>
+          <input id="clipDuration" type="number" min="5" max="120" value="20" />
+        </div>
+      </div>
+      <div class="inline">
+        <div class="field">
+          <label>نقطة بداية افتراضية (ثانية)</label>
+          <input id="baseStart" type="number" min="0" value="0" />
+        </div>
+        <div class="field">
+          <label>نسبة العرض/الارتفاع</label>
+          <select id="aspect">
+            <option value="9:16" selected>9:16 (عمودي Shorts)</option>
+            <option value="1:1">1:1 (مربع)</option>
+            <option value="16:9">16:9 (أفقي)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>فلتر اختيار المقاطع (ذكاء اصطناعي)</label>
+        <select id="aiSelector">
+          <option value="hook">اختيار لحظات Hook</option>
+          <option value="high_energy">مشاهد عالية الطاقة</option>
+          <option value="insights">أكثر لحظات فائدة</option>
+          <option value="random">عشوائي محسّن</option>
+        </select>
+      </div>
+      <div class="row">
+        <button id="analyzeBtn" class="btn ghost">تحليل الفيديو</button>
+        <span id="analyzeStatus" class="badge">جاهز</span>
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <div class="meter"><span id="progressBar"></span></div>
+        <div id="progressText" class="tiny">لا يوجد عمليات جارية</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>مقاطع مقترحة/مخصصة</h2>
+      <div class="help">يمكن تعديل وقت البداية والنهاية لكل مقطع قبل الإرسال للمعالجة.</div>
+      <div id="clipsContainer" class="clips"></div>
+      <div class="foot">
+        <div class="row">
+          <button id="addClip" class="btn ghost">إضافة مقطع يدوي</button>
+          <button id="clearClips" class="btn ghost">مسح الكل</button>
+        </div>
+        <button id="processBtn" class="btn primary">بدء المعالجة</button>
+      </div>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;">
+      <h2>المعاينات والنتائج</h2>
+      <div class="preview-area" id="previews"></div>
+      <div class="tiny">ملاحظة: يحتاج هذا النموذج إلى خادم خلفي للمعالجة الفعلية للفيديوهات (تنزيل، قص، إعادة تأطير، ترميز).</div>
+    </section>
+  </div>
+
+  <script>
+    // Helpers
+    function parseAspect(value) {
+      const [w, h] = value.split(':').map(Number);
+      return { w, h, ratio: w / h };
+    }
+    function secondsToTimestamp(s) {
+      s = Math.max(0, Math.floor(s));
+      const h = String(Math.floor(s / 3600)).padStart(2, '0');
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const sec = String(s % 60).padStart(2, '0');
+      return (h === "00" ? "" : h + ":") + m + ":" + sec;
+    }
+
+    const clipsContainer = document.getElementById('clipsContainer');
+    const previews = document.getElementById('previews');
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const analyzeStatus = document.getElementById('analyzeStatus');
+
+    function makeClipRow(idx, start=0, duration=20) {
+      const end = start + duration;
+      const el = document.createElement('div');
+      el.className = 'clip';
+      el.innerHTML = `
+        <div class="row">
+          <strong>مقطع #${idx+1}</strong>
+          <span class="badge">${secondsToTimestamp(start)} - ${secondsToTimestamp(end)}</span>
+        </div>
+        <div class="inline" style="margin-top:8px;">
+          <div class="field">
+            <label>بداية (ث)</label>
+            <input class="clip-start" type="number" min="0" value="${start}" />
+          </div>
+          <div class="field">
+            <label>مدة (ث)</label>
+            <input class="clip-dur" type="number" min="3" value="${duration}" />
+          </div>
+        </div>
+        <div class="row" style="justify-content: flex-end;">
+          <button class="btn ghost btn-del">حذف</button>
+        </div>
+      `;
+      // events
+      const startInput = el.querySelector('.clip-start');
+      const durInput = el.querySelector('.clip-dur');
+      const badge = el.querySelector('.badge');
+      function updateBadge() {
+        const s = Number(startInput.value || 0);
+        const d = Math.max(3, Number(durInput.value || 1));
+        badge.textContent = secondsToTimestamp(s) + " - " + secondsToTimestamp(s + d);
+      }
+      startInput.addEventListener('input', updateBadge);
+      durInput.addEventListener('input', updateBadge);
+      el.querySelector('.btn-del').onclick = () => el.remove();
+      return el;
+    }
+
+    function fillSuggestedClips(count, duration, baseStart) {
+      clipsContainer.innerHTML = '';
+      for (let i=0; i<count; i++) {
+        const start = baseStart + i * (duration + 2); // مسافات بسيطة افتراضية
+        clipsContainer.appendChild(makeClipRow(i, start, duration));
+      }
+    }
+
+    // Initialize
+    fillSuggestedClips(
+      Number(document.getElementById('clipsCount').value),
+      Number(document.getElementById('clipDuration').value),
+      Number(document.getElementById('baseStart').value)
+    );
+
+    document.getElementById('clipsCount').addEventListener('change', (e) => {
+      fillSuggestedClips(Number(e.target.value),
+        Number(document.getElementById('clipDuration').value),
+        Number(document.getElementById('baseStart').value));
+    });
+    document.getElementById('clipDuration').addEventListener('change', (e) => {
+      fillSuggestedClips(
+        Number(document.getElementById('clipsCount').value),
+        Number(e.target.value),
+        Number(document.getElementById('baseStart').value));
+    });
+    document.getElementById('baseStart').addEventListener('change', (e) => {
+      fillSuggestedClips(
+        Number(document.getElementById('clipsCount').value),
+        Number(document.getElementById('clipDuration').value),
+        Number(e.target.value));
+    });
+
+    document.getElementById('addClip').onclick = () => {
+      const idx = clipsContainer.children.length;
+      clipsContainer.appendChild(makeClipRow(idx, 0, Number(document.getElementById('clipDuration').value)));
+    };
+    document.getElementById('clearClips').onclick = () => clipsContainer.innerHTML = '';
+
+    // Fake analyze (placeholder for AI selection)
+    document.getElementById('analyzeBtn').onclick = async () => {
+      const url = document.getElementById('youtubeUrl').value.trim();
+      if (!url) { alert("ضع رابط يوتيوب أولاً"); return; }
+      analyzeStatus.textContent = 'جاري التحليل...';
+      progressBar.style.width = '20%';
+      progressText.textContent = 'تنزيل الصوت/النص...';
+      // هنا تربط استدعاء API للتحليل (تفريغ الكلام + اكتشاف هوكات)
+      await new Promise(r => setTimeout(r, 800));
+      progressBar.style.width = '60%';
+      progressText.textContent = 'استخراج أفضل المقاطع...';
+      await new Promise(r => setTimeout(r, 800));
+      progressBar.style.width = '100%';
+      progressText.textContent = 'تم — راجع المقاطع المقترحة أو عدّلها يدوياً';
+      analyzeStatus.textContent = 'جاهز';
+    };
+
+    // Send to backend
+    document.getElementById('processBtn').onclick = async () => {
+      const url = document.getElementById('youtubeUrl').value.trim();
+      if (!url) { alert("ضع رابط يوتيوب أولاً"); return; }
+
+      // جمع المقاطع
+      const clips = [];
+      [...clipsContainer.children].forEach(el => {
+        const start = Number(el.querySelector('.clip-start').value || 0);
+        const dur = Math.max(3, Number(el.querySelector('.clip-dur').value || 5));
+        clips.push({ start, duration: dur });
+      });
+
+      const aspect = document.getElementById('aspect').value;
+      const { w, h } = parseAspect(aspect);
+      const aiSelector = document.getElementById('aiSelector').value;
+
+      // عرض طلب المستخدم
+      const job = {
+        youtubeUrl: url,
+        clips,
+        output: {
+          aspect,
+          width: aspect === '9:16' ? 1080 : (aspect === '1:1' ? 1080 : 1920),
+          height: aspect === '9:16' ? 1920 : (aspect === '1:1' ? 1080 : 1080),
+          subtitles: { enabled: true, lang: 'ar', karaoke: true },
+          branding: { logo: '', lowerThird: true, progressBar: true }
+        },
+        ai: { mode: aiSelector, autoReframe: true, findSpeaker: true }
+      };
+
+      // واجهة خلفية وهمية — استبدل العنوان بعنوان خادمك
+      const endpoint = "https://your-backend.example.com/api/process-youtube";
+      progressBar.style.width = '10%';
+      progressText.textContent = 'إرسال المهمة إلى الخادم...';
+
+      try {
+        // ملاحظة: يجب أن يدعم الخادم CORS وStreaming أو WebSocket لتتبّع التقدم
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(job)
+        });
+        if (!res.ok) throw new Error('فشل الإرسال للخادم');
+        const data = await res.json();
+
+        // نتوقع أن يعيد الخادم قائمة روابط تنزيل لكل مقطع
+        previews.innerHTML = '';
+        if (Array.isArray(data.outputs)) {
+          data.outputs.forEach((out, i) => {
+            const card = document.createElement('div');
+            card.className = 'preview-card';
+            card.innerHTML = `
+              <div class="row">
+                <strong>مقطع ${i+1}</strong>
+                <span class="badge">${job.output.width}×${job.output.height} (${job.output.aspect})</span>
+              </div>
+              <video controls preload="metadata" style="width:100%;border-radius:8px;margin-top:8px;">
+                <source src="${out.url}" type="video/mp4" />
+              </video>
+              <div class="row" style="justify-content:flex-end;margin-top:6px;">
+                <a class="btn ghost" href="${out.url}" download>تنزيل</a>
+              </div>
+            `;
+            previews.appendChild(card);
+          });
+          progressBar.style.width = '100%';
+          progressText.textContent = 'اكتملت المعالجة — راجع المقاطع ونزّلها';
+        } else {
+          progressText.textContent = 'تم الإرسال — بانتظار الخادم لإرجاع النتائج';
+        }
+      } catch (e) {
+        console.error(e);
+        progressText.textContent = 'حدث خطأ أثناء الإرسال أو المعالجة. تحقق من الخادم.';
+      }
+    };
+  </script>
+</body>
+</html>
