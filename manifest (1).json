@@ -1,0 +1,11 @@
+{
+  "background_color": "#ff0000",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Shorts Maker",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Shorts Maker",
+  "start_url": "/",
+  "theme_color": "#504b4b"
+}
